@@ -100,7 +100,7 @@ make test-poly   # Poly/ML
 make all-tests   # both
 ```
 
-**25 deterministic checks**, identical under MLton and Poly/ML.
+**34 deterministic checks**, identical under MLton and Poly/ML.
 
 ## Installation
 
@@ -122,7 +122,7 @@ committed, so `make` needs no network.
 lib/github.com/sjqtentacles/sml-session/
   session.sig  session.sml    model + Memory + SignedCookie backends
   sources.mlb  sml-session.mlb
-test/                         Harness suite (25 checks)
+test/                         Harness suite (34 checks)
 ```
 
 ## License
