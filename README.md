@@ -20,6 +20,8 @@ Dual-compiler: **MLton + Poly/ML**.
 - **`Memory` backend** — an immutable store keyed by session id; `create` mints
   a hex id from an [sml-random](https://github.com/sjqtentacles/sml-random)
   generator and threads it forward, so id streams are reproducible from a seed.
+  **Warning:** these session ids come from a non-cryptographic generator, so an
+  attacker may be able to predict them.
 - **`SignedCookie` backend** — stateless: the session is JSON-encoded into an
   HMAC-SHA256 signed value via [sml-crypto](https://github.com/sjqtentacles/sml-crypto);
   `decode` verifies the signature and rejects tampered or wrong-key payloads.
