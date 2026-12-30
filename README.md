@@ -17,11 +17,10 @@ Dual-compiler: **MLton + Poly/ML**.
   (e.g. a millisecond timestamp like `1700000000000`) round-trips losslessly and
   identically on MLton (32-bit default `int`) and Poly/ML (63-bit `int`) — both
   fixed-width, so a naive `int` would overflow past their `Int` range.
-- **`Memory` backend** — an immutable store keyed by session id; `create` mints
-  a hex id from an [sml-random](https://github.com/sjqtentacles/sml-random)
-  generator and threads it forward, so id streams are reproducible from a seed.
-  **Warning:** these session ids come from a non-cryptographic generator, so an
-  attacker may be able to predict them.
+- **`Memory` backend** — an immutable store keyed by session id. `create` makes
+  the hex id from 16 or more secure random bytes that you pass in, so the
+  library itself stays I/O-free. It raises `Entropy` for fewer than 16 bytes and
+  for bytes whose id is already in the store. See [Session ids](#session-ids).
 - **`SignedCookie` backend** — stateless: the session is JSON-encoded into an
   HMAC-SHA256 signed value via [sml-crypto](https://github.com/sjqtentacles/sml-crypto);
   `decode` verifies the signature and rejects tampered or wrong-key payloads.
@@ -42,7 +41,8 @@ val fromJson : string -> session option
 structure Memory : sig
   type store
   val empty   : store
-  val create  : store -> Random.t -> session -> string * store * Random.t
+  exception Entropy of string
+  val create  : store -> string -> session -> string * store   (* store -> random bytes -> session *)
   val load    : store -> string -> session option
   val save    : store -> string -> session -> store
   val destroy : store -> string -> store
@@ -64,16 +64,41 @@ val cookieValue = Session.SignedCookie.encode key sess
 val SOME back   = Session.SignedCookie.decode key cookieValue
 val SOME "alice" = Session.get back "user"
 
-(* Server-side store with reproducible ids *)
-val (sid, store, _) = Session.Memory.create Session.Memory.empty (Random.fromInt 7) sess
+(* Server-side store; `osRandom` is defined below *)
+val (sid, store)    = Session.Memory.create Session.Memory.empty (osRandom 16) sess
 val SOME loaded     = Session.Memory.load store sid
 ```
+
+## Session ids
+
+Anyone who knows a session id can use that session, so ids must be impossible to
+guess. Take fresh bytes from the operating system for every `create`:
+
+```sml
+(* n bytes from the operating system's secure generator (Linux, macOS, BSD) *)
+fun osRandom n =
+  let
+    val f = BinIO.openIn "/dev/urandom"
+    val v = BinIO.inputN (f, n) handle e => (BinIO.closeIn f; raise e)
+  in
+    BinIO.closeIn f;
+    if Word8Vector.length v = n then Byte.bytesToString v
+    else raise Fail "osRandom: too few bytes"
+  end
+```
+
+Never use a seeded generator such as `sml-random` here: one output reveals all
+the others.
+
+Until December 2026, `create` took a `Random.t` and made guessable ids. Pass
+`osRandom 16` instead, drop the returned generator, and discard sessions created
+the old way. `Random` is no longer re-exported by this library.
 
 ## Example
 
 `make example` builds and runs [`examples/demo.sml`](examples/demo.sml), which
-builds a session with `put`, round-trips it through JSON, mints and loads it
-from the `Memory` store with a seeded PRNG id, and encodes/decodes it through
+builds a session with `put`, round-trips it through JSON, stores and loads it
+in the `Memory` backend under an id made from fixed demo bytes, and encodes/decodes it through
 `SignedCookie` (including rejecting a tampered cookie) (output is
 byte-identical under MLton and Poly/ML):
 
@@ -85,7 +110,7 @@ toList   = [user=alice, role=admin, theme=dark]
 toJson   = {"user":"alice","role":"admin","theme":"dark"}
 fromJson roundtrip matches original = true
 
-Memory.create id = 532426d45efe67c25d708951015f735e
+Memory.create id = 64656d6f206f6e6c793a206669786564
 Memory.load toList = [user=alice, role=admin, theme=dark]
 after Memory.destroy, load = NONE
 
@@ -102,7 +127,7 @@ make test-poly   # Poly/ML
 make all-tests   # both
 ```
 
-**34 deterministic checks**, identical under MLton and Poly/ML.
+**36 deterministic checks**, identical under MLton and Poly/ML.
 
 ## Installation
 
@@ -110,7 +135,7 @@ make all-tests   # both
 package github.com/sjqtentacles/sml-session
 require {
   github.com/sjqtentacles/sml-cookie
-  github.com/sjqtentacles/sml-random
+  github.com/sjqtentacles/sml-crypto
   github.com/sjqtentacles/sml-json
 }
 ```
@@ -124,7 +149,7 @@ committed, so `make` needs no network.
 lib/github.com/sjqtentacles/sml-session/
   session.sig  session.sml    model + Memory + SignedCookie backends
   sources.mlb  sml-session.mlb
-test/                         Harness suite (34 checks)
+test/                         Harness suite (36 checks)
 ```
 
 ## License

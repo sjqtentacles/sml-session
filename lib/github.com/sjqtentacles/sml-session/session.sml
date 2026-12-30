@@ -67,15 +67,22 @@ struct
     fun destroy store sid =
       List.filter (fn (s, _) => s <> sid) store
 
-    (* Draw again while the id is taken (a caller may pass a generator that has
-       already minted one), so an existing session is never replaced. *)
-    fun create store rng sess =
-      let
-        val (sid, rng') = Random.hexToken rng 32
-      in
-        if isSome (load store sid) then create store rng' sess
-        else (sid, save store sid sess, rng')
-      end
+    exception Entropy of string
+
+    val minEntropy = 16   (* bytes, i.e. 128 bits *)
+
+    fun create store entropy sess =
+      if String.size entropy < minEntropy then
+        raise Entropy "Session.Memory.create: needs at least 16 random bytes"
+      else
+        let
+          val sid = Base16.encode entropy
+        in
+          (* never replace an existing session *)
+          if isSome (load store sid) then
+            raise Entropy "Session.Memory.create: random bytes used before"
+          else (sid, save store sid sess)
+        end
   end
 
   structure SignedCookie =

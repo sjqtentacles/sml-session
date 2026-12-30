@@ -1,7 +1,8 @@
 (* demo.sml - deterministic walkthrough of the pure session model, the
    in-memory backend, and the signed-cookie backend. No wall clock, no
-   filesystem/network I/O; the Memory backend id is minted from a seeded
-   PRNG so output is identical on every run. *)
+   filesystem/network I/O; the Memory backend id is made from FIXED
+   bytes so output is identical on every run. A real program must take fresh
+   bytes from the operating system for each session; see the README. *)
 
 structure S = Session
 
@@ -21,7 +22,8 @@ val sessBack = valOf (S.fromJson json)
 val () = print ("fromJson roundtrip matches original = "
                 ^ Bool.toString (S.toList sessBack = S.toList sess) ^ "\n")
 
-val (sid, store1, _) = S.Memory.create S.Memory.empty (Random.fromInt 42) sess
+val fixedBytes = "demo only: fixed"   (* 16 bytes; never do this in real code *)
+val (sid, store1) = S.Memory.create S.Memory.empty fixedBytes sess
 val () = print ("\nMemory.create id = " ^ sid ^ "\n")
 val loaded = valOf (S.Memory.load store1 sid)
 val () = print ("Memory.load toList = ["
