@@ -48,9 +48,12 @@ struct
 
       (* ---- in-memory backend ---- *)
       val () = section "memory backend"
-      val rng = Random.fromInt 7
-      val (sid, store1, _) = Session.Memory.create Session.Memory.empty rng
-                               (Session.fromList [("k","v")])
+      (* fixed bytes, for tests only *)
+      fun bytes (n, first) = CharVector.tabulate (n, fn i => Char.chr ((first + i) mod 256))
+      val (sid, store1) = Session.Memory.create Session.Memory.empty (bytes (16, 0))
+                            (Session.fromList [("k","v")])
+      val () = checkString "id is the hex form of the bytes"
+        ("000102030405060708090a0b0c0d0e0f", sid)
       val () = checkInt "id length" (32, String.size sid)
       val () = checkBool "load created"
         (true, Option.map (fn s => Session.get s "k") (Session.Memory.load store1 sid)
@@ -62,24 +65,22 @@ struct
         (true, not (isSome (Session.Memory.load store2 "nope")))
       val store3 = Session.Memory.destroy store2 sid
       val () = checkBool "destroyed" (true, not (isSome (Session.Memory.load store3 sid)))
-      (* distinct ids from advanced generator *)
-      val (sidA, _, rngB) = Session.Memory.create Session.Memory.empty (Random.fromInt 1)
-                              Session.empty
-      val (sidB, _, _) = Session.Memory.create Session.Memory.empty rngB Session.empty
-      val () = checkBool "fresh ids differ" (true, sidA <> sidB)
-      (* the same generator used again: the id it yields is already taken *)
+      val () = checkString "every byte of a longer input counts"
+        ("f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102030405060708090a0b0c0d0e0f",
+         #1 (Session.Memory.create Session.Memory.empty (bytes (32, 240)) Session.empty))
       fun k v = Session.fromList [("k", v)]
       fun at store i =
         case Session.Memory.load store i of
             NONE => "none" | SOME s => valOf (Session.get s "k")
-      val (id1, st1, _) = Session.Memory.create Session.Memory.empty rng (k "a")
-      val (id2, st2, _) = Session.Memory.create st1 rng (k "b")
-      val (id3, st3, _) = Session.Memory.create st2 rng (k "c")
-      val () = checkBool "reused generator: ids differ"
-        (true, id1 <> id2 andalso id2 <> id3 andalso id1 <> id3)
-      val () = checkStringList "reused generator: every session kept"
-        (["a", "b", "c"], List.map (at st3) [id1, id2, id3])
-      val () = checkString "a free id is used as drawn" (sid, id1)
+      val (id1, st1) = Session.Memory.create Session.Memory.empty (bytes (16, 1)) (k "a")
+      val (id2, st2) = Session.Memory.create st1 (bytes (16, 2)) (k "b")
+      val () = checkStringList "every session kept" (["a", "b"], List.map (at st2) [id1, id2])
+      fun rejects store b =
+        (ignore (Session.Memory.create store b (k "x")); false)
+        handle Session.Memory.Entropy _ => true
+      val () = checkBool "bytes used before are refused" (true, rejects st2 (bytes (16, 1)))
+      val () = checkBool "no bytes are refused" (true, rejects st2 "")
+      val () = checkBool "15 bytes are refused" (true, rejects st2 (bytes (15, 9)))
 
       (* ---- signed-cookie backend ---- *)
       val () = section "signed-cookie backend"

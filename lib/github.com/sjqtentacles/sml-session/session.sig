@@ -6,8 +6,8 @@
    last write wins). Helpers `get`/`put`/`remove`/`toList`/`fromList` are pure.
 
    Backends:
-   - `Memory`: a server-side store keyed by session id. `create` mints a fresh
-     id from an sml-random generator; the store is an immutable value threaded
+   - `Memory`: a server-side store keyed by session id. `create` makes the
+     id from secure random bytes that the caller supplies; the store is an immutable value threaded
      through `load`/`save`/`destroy`. Good for tests and single-process apps.
    - `SignedCookie`: stateless. The whole session is JSON-serialized and stored
      in an HMAC-signed cookie value (sml-crypto); `decode` verifies and parses
@@ -32,9 +32,17 @@ sig
   sig
     type store
     val empty   : store
-    (* Mint a session id (hex token) that is not in the store yet and store the
-       given session under it. *)
-    val create  : store -> Random.t -> session -> string * store * Random.t
+    (* Raised by `create`; the string says what is wrong with the bytes. *)
+    exception Entropy of string
+    (* `create store entropy sess` stores `sess` under a new id, the lowercase
+       hex form of `entropy`, and returns the id and the new store.
+       Whoever knows an id owns the session, so `entropy` must be 16 or more
+       bytes taken from the operating system's secure generator (such as
+       /dev/urandom) for this one call. Raises Entropy for fewer than 16 bytes,
+       and for bytes whose id is already in the store: they were used before.
+       It cannot tell whether the bytes are really random, or were used for a
+       session that has since been destroyed. *)
+    val create  : store -> string -> session -> string * store
     val load    : store -> string -> session option
     val save    : store -> string -> session -> store
     val destroy : store -> string -> store
