@@ -20,6 +20,8 @@ Dual-compiler: **MLton + Poly/ML**.
 - **`Memory` backend** — an immutable store keyed by session id; `create` mints
   a hex id from an [sml-random](https://github.com/sjqtentacles/sml-random)
   generator and threads it forward, so id streams are reproducible from a seed.
+  **Warning:** these session ids come from a non-cryptographic generator, so an
+  attacker may be able to predict them.
 - **`SignedCookie` backend** — stateless: the session is JSON-encoded into an
   HMAC-SHA256 signed value via [sml-crypto](https://github.com/sjqtentacles/sml-crypto);
   `decode` verifies the signature and rejects tampered or wrong-key payloads.
@@ -100,7 +102,7 @@ make test-poly   # Poly/ML
 make all-tests   # both
 ```
 
-**25 deterministic checks**, identical under MLton and Poly/ML.
+**34 deterministic checks**, identical under MLton and Poly/ML.
 
 ## Installation
 
@@ -122,7 +124,7 @@ committed, so `make` needs no network.
 lib/github.com/sjqtentacles/sml-session/
   session.sig  session.sml    model + Memory + SignedCookie backends
   sources.mlb  sml-session.mlb
-test/                         Harness suite (25 checks)
+test/                         Harness suite (34 checks)
 ```
 
 ## License
