@@ -1,5 +1,5 @@
 $(SML_LIB)/basis/basis.mlb
 
-../lib/github.com/sjqtentacles/sml-session/sources.mlb
+../lib/github.com/sjqtentacles/sml-session/session-cookie.mlb
 
 demo.sml

@@ -110,6 +110,7 @@ struct
       val () = checkBool "standard alphabet -> NONE"
         (false, accepts (String.map (fn #"_" => #"/" | #"-" => #"+" | c => c) enc2))
     in
-      ()
+      (* the newer functions, and tighter tests of the ones above *)
+      FeatureTests.run ()
     end
 end
